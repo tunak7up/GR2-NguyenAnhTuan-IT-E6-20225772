@@ -1,0 +1,113 @@
+const sequelize = require("../config/db");
+const User = require("./User");
+const Role = require("./Role");
+const UserRole = require("./UserRole");
+const Category = require("./Category");
+const Product = require("./Product");
+const Store = require("./Store");
+const Inventory = require("./Inventory");
+const Gallery = require("./Gallery");
+const Feedback = require("./Feedback");
+const Cart = require("./Cart");
+const CartItem = require("./CartItem");
+const Order = require("./Order");
+const OrderItem = require("./OrderItem");
+const TechTask = require("./TechTask");
+
+// Định nghĩa quan hệ giữa các model
+
+// User - Role (Many-to-Many)
+User.belongsToMany(Role, {
+  through: UserRole,
+  foreignKey: "user_id",
+  otherKey: "role_id",
+  as: "roles",
+});
+Role.belongsToMany(User, {
+  through: UserRole,
+  foreignKey: "role_id",
+  otherKey: "user_id",
+  as: "users",
+});
+
+// Category - Product (One-to-Many)
+Category.hasMany(Product, { foreignKey: "category_id", as: "products" });
+Product.belongsTo(Category, { foreignKey: "category_id", as: "category" });
+
+// Product - Gallery (One-to-Many)
+Product.hasMany(Gallery, { foreignKey: "product_id", as: "galleries" });
+Gallery.belongsTo(Product, { foreignKey: "product_id", as: "product" });
+
+// Product - Feedback (One-to-Many)
+Product.hasMany(Feedback, { foreignKey: "product_id", as: "feedbacks" });
+Feedback.belongsTo(Product, { foreignKey: "product_id", as: "product" });
+
+// Product - Inventory - Store (Many-to-Many)
+Product.belongsToMany(Store, {
+  through: Inventory,
+  foreignKey: "product_id",
+  otherKey: "store_id",
+  as: "stores",
+});
+Store.belongsToMany(Product, {
+  through: Inventory,
+  foreignKey: "store_id",
+  otherKey: "product_id",
+  as: "products",
+});
+Product.hasMany(Inventory, { foreignKey: "product_id", as: "inventories" });
+Inventory.belongsTo(Product, { foreignKey: "product_id", as: "product" });
+Store.hasMany(Inventory, { foreignKey: "store_id", as: "inventories" });
+Inventory.belongsTo(Store, { foreignKey: "store_id", as: "store" });
+
+// User - Cart (One-to-One)
+User.hasOne(Cart, { foreignKey: "user_id", as: "cart" });
+Cart.belongsTo(User, { foreignKey: "user_id", as: "user" });
+
+// Cart - CartItem - Product
+Cart.hasMany(CartItem, { foreignKey: "cart_id", as: "items" });
+CartItem.belongsTo(Cart, { foreignKey: "cart_id", as: "cart" });
+Product.hasMany(CartItem, { foreignKey: "product_id", as: "cartItems" });
+CartItem.belongsTo(Product, { foreignKey: "product_id", as: "product" });
+
+// User - Order (One-to-Many)
+User.hasMany(Order, { foreignKey: "user_id", as: "orders" });
+Order.belongsTo(User, { foreignKey: "user_id", as: "user" });
+
+// Order - OrderItem - Product
+Order.hasMany(OrderItem, { foreignKey: "order_id", as: "items" });
+OrderItem.belongsTo(Order, { foreignKey: "order_id", as: "order" });
+Product.hasMany(OrderItem, { foreignKey: "product_id", as: "orderItems" });
+OrderItem.belongsTo(Product, { foreignKey: "product_id", as: "product" });
+
+// User - TechTask (One-to-Many)
+User.hasMany(TechTask, { foreignKey: "user_id", as: "assignedTasks" });
+TechTask.belongsTo(User, { foreignKey: "user_id", as: "assignee" });
+// Sync database
+const syncDatabase = async () => {
+  try {
+    await sequelize.sync({ alter: false });
+    console.log("✓ Database synced successfully");
+  } catch (error) {
+    console.error("✗ Error syncing database:", error);
+  }
+};
+
+module.exports = {
+  sequelize,
+  User,
+  Role,
+  UserRole,
+  Category,
+  Product,
+  Store,
+  Inventory,
+  Gallery,
+  Feedback,
+  Cart,
+  CartItem,
+  Order,
+  OrderItem,
+  TechTask,
+  syncDatabase,
+};
