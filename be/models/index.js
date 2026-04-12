@@ -13,6 +13,9 @@ const CartItem = require("./CartItem");
 const Order = require("./Order");
 const OrderItem = require("./OrderItem");
 const TechTask = require("./TechTask");
+const ServiceCategory = require("./ServiceCategory");
+const Service = require("./Service");
+const Appointment = require("./Appointment");
 
 // Định nghĩa quan hệ giữa các model
 
@@ -83,6 +86,27 @@ OrderItem.belongsTo(Product, { foreignKey: "product_id", as: "product" });
 // User - TechTask (One-to-Many)
 User.hasMany(TechTask, { foreignKey: "user_id", as: "assignedTasks" });
 TechTask.belongsTo(User, { foreignKey: "user_id", as: "assignee" });
+
+// ServiceCategory - Service (One-to-Many)
+ServiceCategory.hasMany(Service, { foreignKey: "category_id", as: "services" });
+Service.belongsTo(ServiceCategory, { foreignKey: "category_id", as: "category" });
+
+// User - Appointment (One-to-Many)
+User.hasMany(Appointment, { foreignKey: "user_id", as: "appointments" });
+Appointment.belongsTo(User, { foreignKey: "user_id", as: "customer" });
+
+// Service - Appointment (One-to-Many)
+Service.hasMany(Appointment, { foreignKey: "service_id", as: "appointments" });
+Appointment.belongsTo(Service, { foreignKey: "service_id", as: "service" });
+
+// Store - Appointment (One-to-Many)
+Store.hasMany(Appointment, { foreignKey: "store_id", as: "appointments" });
+Appointment.belongsTo(Store, { foreignKey: "store_id", as: "store" });
+
+// User (Technician) - Appointment (One-to-Many)
+User.hasMany(Appointment, { foreignKey: "technician_id", as: "tasks" });
+Appointment.belongsTo(User, { foreignKey: "technician_id", as: "technician" });
+
 // Sync database
 const syncDatabase = async () => {
   try {
@@ -109,5 +133,8 @@ module.exports = {
   Order,
   OrderItem,
   TechTask,
+  ServiceCategory,
+  Service,
+  Appointment,
   syncDatabase,
 };

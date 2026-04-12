@@ -177,3 +177,25 @@ exports.changePassword = async (req, res) => {
     res.status(500).json({ success: false, message: error.message });
   }
 };
+
+// Lấy danh sách kỹ thuật viên (ROLE_TECHNICAL_STAFF)
+exports.getTechnicians = async (req, res) => {
+  try {
+    const technicians = await User.findAll({
+      where: { deleted: 0, enabled: 1 },
+      include: [
+        {
+          model: Role,
+          as: "roles",
+          where: { name: "ROLE_TECHNICAL_STAFF" },
+          attributes: [],
+          through: { attributes: [] },
+        },
+      ],
+      attributes: ["id", "name", "email", "phone"],
+    });
+    res.json({ success: true, data: technicians });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};

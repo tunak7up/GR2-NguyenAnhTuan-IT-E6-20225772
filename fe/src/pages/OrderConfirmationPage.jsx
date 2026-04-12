@@ -7,9 +7,7 @@ const formatCurrency = (number) => {
 };
 
 function OrderConfirmationPage() {
-  // TODO: Sau này có thể lấy thông tin đơn hàng từ state được gửi qua từ trang Payment
-  // const location = useLocation();
-  // const orderData = location.state?.orderData; 
+  
   const location = useLocation();
   const { order } = location.state || {};
 

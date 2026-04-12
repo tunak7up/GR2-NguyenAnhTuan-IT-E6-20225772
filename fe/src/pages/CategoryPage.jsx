@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-// === MỚI: Thêm 'useNavigate' để chuyển trang ===
+
 import { Link, useParams, useNavigate } from "react-router-dom";
 import axios from "axios";
 
@@ -15,7 +15,7 @@ const formatCurrency = (number) => {
 
 // Component ProductCard (Không thay đổi)
 const ProductCard = ({ product }) => {
-  // ... (giữ nguyên code của ProductCard)
+  
   const originalPrice = product.price || 0;
   const discountPercent = product.discount || 0;
   const currentPrice = originalPrice * (1 - discountPercent / 100);
@@ -59,23 +59,23 @@ function CategoryPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  // === MỚI: Thêm state để lưu danh sách categories cho select bar ===
+  // Thêm state để lưu danh sách categories cho select bar ===
   const [allCategories, setAllCategories] = useState([]);
 
   const { categoryId } = useParams();
   const navigate = useNavigate(); // === MỚI: Hook để điều hướng ===
 
-  // === MỚI: State cho tìm kiếm ===
+  // State cho tìm kiếm ===
   const [searchTerm, setSearchTerm] = useState("");
 
-  // === MỚI: Lọc sản phẩm theo từ khóa ===
+  // Lọc sản phẩm theo từ khóa ===
   const filteredProducts = products.filter(
     (product) =>
       product.title &&
       product.title.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
-  // === MỚI: Thêm useEffect để tải TẤT CẢ categories cho select bar ===
+  // Thêm useEffect để tải TẤT CẢ categories cho select bar ===
   // (Chạy 1 lần duy nhất khi component được tải)
   useEffect(() => {
     const fetchAllCategories = async () => {
@@ -92,7 +92,7 @@ function CategoryPage() {
     fetchAllCategories();
   }, []); // [] nghĩa là chỉ chạy 1 lần
 
-  // useEffect này bạn đã có, dùng để tải SẢN PHẨM
+  // tải SẢN PHẨM
   // (Chạy lại mỗi khi categoryId trên URL thay đổi)
   useEffect(() => {
     const fetchProducts = async () => {
@@ -116,7 +116,7 @@ function CategoryPage() {
             setCategoryName("Tất cả sản phẩm");
           } else {
             // Trường hợp categoryId có nhưng không tìm thấy sản phẩm
-            // Ta cần tìm tên category từ list đã tải
+            // tìm tên category từ list đã tải
             const currentCat = allCategories.find(
               (cat) => cat.id.toString() === categoryId
             );
@@ -137,7 +137,7 @@ function CategoryPage() {
     }
   }, [categoryId, allCategories]); // === MỚI: Thêm allCategories vào dependency ===
 
-  // === MỚI: Hàm xử lý khi người dùng thay đổi select bar ===
+  // Hàm xử lý khi người dùng thay đổi select bar ===
   const handleCategoryChange = (e) => {
     const newCategoryId = e.target.value;
     if (newCategoryId === "all") {
@@ -208,9 +208,9 @@ function CategoryPage() {
           </div>
 
           <div className="category-content">
-            {/* Phần <aside> filter đã bị bỏ qua như lần trước */}
+            {/*  */}
             <section className="products-section">
-              {/* ... (phần sort-options và products-grid giữ nguyên) ... */}
+              {/* ... ... */}
 
               {loading && <p>Đang tải sản phẩm...</p>}
               {error && <p>Lỗi: {error}</p>}

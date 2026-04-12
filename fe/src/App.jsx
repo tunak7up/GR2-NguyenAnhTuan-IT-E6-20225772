@@ -8,17 +8,22 @@ import Footer from "./components/Footer";
 import Home from "./pages/Home";
 import CategoryPage from "./pages/CategoryPage";
 import ProductDetailPage from "./pages/ProductDetailPage";
+import ServicePage from "./pages/ServicePage";
+import ServiceDetailPage from "./pages/ServiceDetailPage";
+import BookServicePage from "./pages/BookServicePage";
 
 // === MỚI: Import 2 component của Admin ===
 import AdminHeader from "./components/AdminHeader";
 import InventoryPage from "./pages/InventoryPage";
 import AddProductPage from "./pages/AddProductPage";
+import AddServicePage from "./pages/AddServicePage";
+import ServiceListPage from "./pages/ServiceListPage";
+import AppointmentManagePage from "./pages/AppointmentManagePage";
 // ======================================
 import CartPage from "./pages/CartPage";
 import CheckoutPage from "./pages/CheckoutPage";
 import PaymentPage from "./pages/PaymentPage";
 import OrderConfirmationPage from "./pages/OrderConfirmationPage";
-import TechTaskPage from "./pages/TechTaskPage";
 import OrderManagePage from "./pages/OrderManagePage";
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
@@ -61,6 +66,13 @@ function App() {
             path="products/category/:categoryId"
             element={<CategoryPage />}
           />
+          <Route path="services" element={<ServicePage />} />
+          <Route
+            path="services/category/:categoryId"
+            element={<ServicePage />}
+          />
+          <Route path="service/:serviceId" element={<ServiceDetailPage />} />
+          <Route path="book-service/:serviceId" element={<BookServicePage />} />
           <Route path="product/:productId" element={<ProductDetailPage />} />
           {/* Thêm các route user khác ở đây (cart, login...) */}
           <Route path="cart" element={<CartPage />} />
@@ -80,7 +92,9 @@ function App() {
           {/* <Route index element={<AdminDashboard />} /> {/* Trang chủ admin */}
           <Route path="inventory" element={<InventoryPage />} />
           <Route path="products/new" element={<AddProductPage />} />
-          <Route path="tasks" element={<TechTaskPage />} />
+          <Route path="services" element={<ServiceListPage />} />
+          <Route path="services/new" element={<AddServicePage />} />
+          <Route path="appointments" element={<AppointmentManagePage />} />
           <Route path="users" element={<UserManagePage />} />
           <Route path="orders" element={<OrderManagePage />} />
         </Route>

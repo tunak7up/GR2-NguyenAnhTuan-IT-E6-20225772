@@ -28,6 +28,7 @@ function Header() {
               Trang chủ
             </NavLink>
             <NavLink to="/products">Danh sách sản phẩm</NavLink>
+            <NavLink to="/services">Danh sách dịch vụ</NavLink>
           </nav>
           <div className="nav-icons">
             {user ? (

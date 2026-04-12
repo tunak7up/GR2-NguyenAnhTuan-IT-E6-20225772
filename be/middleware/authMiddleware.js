@@ -1,5 +1,5 @@
 const jwt = require('jsonwebtoken');
-const User = require('../models/userModel');
+const { User } = require('../models');
 const dotenv = require('dotenv');
 dotenv.config();
 
@@ -12,19 +12,22 @@ const protect = async (req, res, next) => {
   ) {
     try {
       token = req.headers.authorization.split(' ')[1];
+      const secretKey = process.env.JWT_SECRET || "TECHZONE_SECRET_KEY";
+      const decoded = jwt.verify(token, secretKey);
 
-      const decoded = jwt.verify(token, process.env.JWT_SECRET);
-
-      // Lấy thông tin user và vai trò (role) từ findById
-      req.user = await User.findById(decoded.id);
+      // Lấy thông tin user và vai trò (role) từ findByPk
+      req.user = await User.findByPk(decoded.id);
 
       if (!req.user) {
         return res.status(401).json({ success: false, message: 'Token không hợp lệ, không tìm thấy người dùng' });
       }
 
+      // Assign role extracted from JWT because Sequelize User model does not have role column
+      req.user.role = decoded.role;
+
       next();
     } catch (error) {
-      console.error('Error in protect middleware:', error);
+      console.error('Error in protect middleware:', error.message, 'Token received:', token);
       res.status(401).json({ success: false, message: 'Token không hợp lệ hoặc đã hết hạn' });
     }
   }
