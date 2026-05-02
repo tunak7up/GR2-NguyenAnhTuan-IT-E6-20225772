@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import axios from "axios";
+import { useAuth } from '../context/AuthContext';
 
 const API_URL = "http://localhost:3000/api";
 
@@ -40,6 +41,14 @@ function OrderManagePage() {
   // State tạm để cập nhật trong modal
   const [editStatus, setEditStatus] = useState("");
   const [editPaymentStatus, setEditPaymentStatus] = useState("");
+  const [orderHistories, setOrderHistories] = useState([]);
+
+  const { user } = useAuth();
+  const userRole = user?.role || user?.role_name || 'ROLE_ADMIN';
+
+  const getHeaders = () => {
+    return { headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } };
+  };
 
   useEffect(() => {
     fetchOrders();
@@ -48,7 +57,7 @@ function OrderManagePage() {
   const fetchOrders = async () => {
     try {
       setLoading(true);
-      const response = await axios.get(`${API_URL}/orders`);
+      const response = await axios.get(`${API_URL}/orders`, getHeaders());
       if (response.data.success) {
         setOrders(response.data.data);
       }
@@ -60,11 +69,22 @@ function OrderManagePage() {
   };
 
   // Mở modal chi tiết
-  const handleViewDetail = (order) => {
+  const handleViewDetail = async (order) => {
     setSelectedOrder(order);
     setEditStatus(order.status);
     setEditPaymentStatus(order.payment_status);
     setShowModal(true);
+    
+    // Gán history tạm rỗng khi mở loading
+    setOrderHistories([]);
+    try {
+       const res = await axios.get(`${API_URL}/orders/${order.id}/history`, getHeaders());
+       if (res.data.success) {
+         setOrderHistories(res.data.data);
+       }
+    } catch(err) {
+       console.log('Lỗi lấy lịch sử:', err);
+    }
   };
 
   // Cập nhật trạng thái đơn hàng
@@ -73,7 +93,7 @@ function OrderManagePage() {
       await axios.put(`${API_URL}/orders/${selectedOrder.id}`, {
         status: editStatus,
         payment_status: editPaymentStatus
-      });
+      }, getHeaders());
       
       alert("Cập nhật đơn hàng thành công!");
       setShowModal(false);
@@ -228,6 +248,7 @@ function OrderManagePage() {
                       style={{width: '100%', padding: '8px', marginTop: '5px'}}
                       value={editStatus}
                       onChange={(e) => setEditStatus(e.target.value)}
+                      disabled={userRole === 'ROLE_CASHIER'}
                     >
                       <option value="Pending">Pending (Chờ xử lý)</option>
                       <option value="Processing">Processing (Đang chuẩn bị)</option>
@@ -249,6 +270,27 @@ function OrderManagePage() {
                   </div>
                 </div>
               </div>
+            </div>
+
+            {/* Lịch sử cập nhật */}
+            <h3 style={{fontSize: '16px', marginBottom: '10px', color: '#333'}}>
+              <i className="fas fa-history"></i> Lịch sử cập nhật
+            </h3>
+            <div style={{background: '#f9f9f9', padding: '15px', borderRadius: '5px', marginBottom: '20px', maxHeight: '150px', overflowY: 'auto'}}>
+              {orderHistories.length === 0 ? (
+                <p style={{fontSize: '13px', color: '#666'}}>Chưa có lịch sử cập nhật nào.</p>
+              ) : (
+                <ul style={{listStyle: 'none', padding: 0, margin: 0, fontSize: '13px'}}>
+                  {orderHistories.map(h => (
+                     <li key={h.id} style={{marginBottom: '10px', borderBottom: '1px solid #eee', paddingBottom: '5px'}}>
+                       <strong>{new Date(h.created_at).toLocaleString('vi-VN')}</strong> - 
+                       <span style={{color: '#0056b3'}}> {h.changer?.name || 'Ai đó'}</span> thay đổi: <br/>
+                       {h.old_status !== h.new_status && `Trạng thái: ${h.old_status || 'Trống'} ➡️ ${h.new_status} `}
+                       {h.old_payment_status !== h.new_payment_status && `| Thanh toán: ${h.old_payment_status || 'Trống'} ➡️ ${h.new_payment_status}`}
+                     </li>
+                  ))}
+                </ul>
+              )}
             </div>
 
             {/* Danh sách sản phẩm */}

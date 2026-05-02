@@ -1,27 +1,23 @@
 import React, { useState, useEffect, useMemo } from "react";
 import axios from "axios";
 import EditProductModal from "../components/EditProductModal";
+import { useAuth } from '../context/AuthContext';
 
 const API_URL = "http://localhost:3000/api";
 
 // === Component con: Quản lý 1 dòng sản phẩm ===
 // Tách ra cho dễ quản lý state
-const ProductInventoryRow = ({ product, stores, onEditProduct }) => {
-  const [isExpanded, setIsExpanded] = useState(false);
+const ProductInventoryRow = ({ product, stores, filterStore, userRole, myStoreIds }) => {
   const [editingStock, setEditingStock] = useState({}); // { storeId: 1, quantity: 15 }
+
+  const getHeaders = () => {
+    return { headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } };
+  };
 
   // Tính tổng kho
   const totalStock = useMemo(() => {
     return product.inventories.reduce((sum, item) => sum + item.quantity, 0);
   }, [product.inventories]);
-
-  // Lấy trạng thái kho
-  const getStatus = () => {
-    if (totalStock === 0) return { text: "Hết hàng", class: "out-of-stock" };
-    if (totalStock <= 10) return { text: "Sắp hết", class: "low-stock" };
-    return { text: "Còn hàng", class: "in-stock" };
-  };
-  const status = getStatus();
 
   // Tìm số lượng của kho, trả về 0 nếu không có
   const getStockForStore = (storeId) => {
@@ -30,6 +26,19 @@ const ProductInventoryRow = ({ product, stores, onEditProduct }) => {
     );
     return inventoryItem ? inventoryItem.quantity : 0;
   };
+
+  // Xác định số lượng hiển thị dựa trên filter (nếu filter all thì lấy tổng, nếu cụ thể thì lấy của dòng của Cửa hàng đó)
+  const displayQuantity = useMemo(() => {
+    if (filterStore === 'all') return totalStock;
+    return getStockForStore(parseInt(filterStore));
+  }, [filterStore, product.inventories, totalStock]);
+
+  const getStatus = () => {
+    if (displayQuantity === 0) return { text: "Hết hàng", class: "out-of-stock" };
+    if (displayQuantity <= 10) return { text: "Sắp hết", class: "low-stock" };
+    return { text: "Còn hàng", class: "in-stock" };
+  };
+  const status = getStatus();
 
   // Xử lý khi bấm nút "Chỉnh sửa"
   const handleEditClick = (storeId, currentQuantity) => {
@@ -58,9 +67,8 @@ const ProductInventoryRow = ({ product, stores, onEditProduct }) => {
         // Gọi API PUT (dựa trên inventoryRoutes.js)
         await axios.put(
           `${API_URL}/inventory/quick-update/${product.id}/${storeId}`,
-          {
-            quantity: numericQuantity,
-          }
+          { quantity: numericQuantity },
+          getHeaders()
         );
 
         // TODO: Cập nhật state ở component cha (InventoryPage)
@@ -89,6 +97,12 @@ const ProductInventoryRow = ({ product, stores, onEditProduct }) => {
     }
   };
 
+  const isEditingThisStore = filterStore !== 'all' && editingStock.storeId === parseInt(filterStore);
+  const canEdit = filterStore !== 'all' && (
+      userRole === 'ROLE_ADMIN' || userRole === 'ROLE_DIRECTOR' || 
+      (userRole === 'ROLE_WAREHOUSE_MANAGER' && myStoreIds.includes(parseInt(filterStore)))
+  );
+
   return (
     <tr>
       <td>{product.id}</td> {/* Hoặc SKU nếu có */}
@@ -96,87 +110,41 @@ const ProductInventoryRow = ({ product, stores, onEditProduct }) => {
         <div className="product-info">
           <div className="product-name">
             {product.title}
-            <button
-              className="btn-edit-details"
-              onClick={() => onEditProduct(product)}
-              title="Chỉnh sửa thông tin"
-              style={{ marginLeft: "10px" }}
-            >
-              <i
-                style={{
-                  cursor: "pointer",
-                  color: "#646cff",
-                }}
-                className="fas fa-edit"
-              ></i>
-            </button>
           </div>
           <div className="product-category">{product.category?.name}</div>
         </div>
       </td>
       <td>
-        <div className="store-inventory">
-          <div
-            className="store-summary"
-            data-expanded={isExpanded}
-            onClick={() => setIsExpanded(!isExpanded)}
-          >
-            <span className="store-count">{stores.length} kho</span>
-            <button className="btn-toggle">
-              <i
-                className={`fas ${
-                  isExpanded ? "fa-chevron-up" : "fa-chevron-down"
-                }`}
-              ></i>
-            </button>
-          </div>
-          {/* === Danh sách kho chi tiết (hiện khi expand) === */}
-          {isExpanded && (
-            <div className="store-list" style={{ display: "block" }}>
-              {stores.map((store) => {
-                const currentQuantity = getStockForStore(store.id);
-                const isEditingThis = editingStock.storeId === store.id;
-
-                return (
-                  <div className="store-item" key={store.id}>
-                    <span className="store-name">{store.name}</span>
-                    <div className="stock-quantity">
-                      {isEditingThis ? (
-                        <input
-                          type="number"
-                          value={editingStock.quantity}
-                          onChange={handleQuantityChange}
-                          onKeyDown={handleSaveStock}
-                          onBlur={handleSaveStock} // Lưu khi click ra ngoài
-                          autoFocus
-                          style={{ width: "60px" }}
-                        />
-                      ) : (
-                        <>
-                          <span className="quantity">{currentQuantity}</span>
-                          <button
-                            className="btn-adjust"
-                            onClick={() =>
-                              handleEditClick(store.id, currentQuantity)
-                            }
-                          >
-                            {/* <i className="fas fa-edit"></i> */}
-                            <i
-                              style={{ color: "red" }}
-                              className="fa-solid fa-pen-to-square"
-                            ></i>
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
+        <div className="stock-quantity">
+          {isEditingThisStore ? (
+            <input
+              type="number"
+              value={editingStock.quantity}
+              onChange={handleQuantityChange}
+              onKeyDown={handleSaveStock}
+              onBlur={handleSaveStock} // Lưu khi click ra ngoài
+              autoFocus
+              style={{ width: "80px", padding: "5px" }}
+            />
+          ) : (
+            <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+              <span className="quantity" style={{ fontWeight: 'bold' }}>{displayQuantity}</span>
+              {canEdit && (
+                <button
+                  className="btn-adjust"
+                  onClick={() =>
+                    handleEditClick(parseInt(filterStore), displayQuantity)
+                  }
+                  title="Chỉnh sửa số lượng kho này"
+                  style={{ background: 'transparent', border: 'none', cursor: 'pointer' }}
+                >
+                  <i style={{ color: "red" }} className="fa-solid fa-pen-to-square"></i> Sửa
+                </button>
+              )}
             </div>
           )}
         </div>
       </td>
-      <td>{totalStock}</td>
       <td>
         <span className={`status-badge ${status.class}`}>{status.text}</span>
       </td>
@@ -201,6 +169,10 @@ function InventoryPage() {
   const [filterSearch, setFilterSearch] = useState("");
   const [filterCategory, setFilterCategory] = useState("all");
   const [filterStore, setFilterStore] = useState("all");
+  
+  const { user } = useAuth();
+  const userRole = user?.role || user?.role_name || 'ROLE_ADMIN';
+  const [myStoreIds, setMyStoreIds] = useState([]);
 
   // State edit modal
   const [editingProduct, setEditingProduct] = useState(null);
@@ -219,7 +191,22 @@ function InventoryPage() {
 
         if (productRes.data.success) setProducts(productRes.data.data);
         if (categoryRes.data.success) setCategories(categoryRes.data.data);
-        if (storeRes.data.success) setStores(storeRes.data.data);
+        if (storeRes.data.success) {
+           let availableStores = storeRes.data.data;
+           
+           if (userRole === 'ROLE_WAREHOUSE_MANAGER' && user) {
+             const headers = { headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } };
+             try {
+               const suRes = await axios.get(`${API_URL}/store-users`, headers);
+               const myStores = suRes.data.data.filter(su => su.user_id === user.id).map(su => su.store_id);
+               setMyStoreIds(myStores);
+               availableStores = availableStores.filter(s => myStores.includes(s.id));
+               if (myStores.length > 0) setFilterStore(myStores[0].toString());
+             } catch(e) { console.log('Lấy store manager fail', e); }
+           }
+           
+           setStores(availableStores);
+        }
       } catch (err) {
         setError(err.message);
       } finally {
@@ -331,8 +318,9 @@ function InventoryPage() {
               id="store-filter"
               value={filterStore}
               onChange={(e) => setFilterStore(e.target.value)}
+              disabled={userRole === 'ROLE_WAREHOUSE_MANAGER' && myStoreIds.length <= 1} // Disable nếu chỉ có 1 kho
             >
-              <option value="all">Tất cả cơ sở</option>
+              <option value="all" disabled={userRole === 'ROLE_WAREHOUSE_MANAGER'}>Tất cả cơ sở</option>
               {stores.map((store) => (
                 <option key={store.id} value={store.id}>
                   {store.name}
@@ -358,8 +346,7 @@ function InventoryPage() {
             <tr>
               <th>Mã SP</th>
               <th>Sản phẩm</th>
-              <th>Kho hàng</th>
-              <th>Tổng cộng</th>
+              <th>Số lượng</th>
               <th>Trạng thái</th>
               {/* <th>Thao tác</th> */}
             </tr>
@@ -370,7 +357,10 @@ function InventoryPage() {
                 key={product.id}
                 product={product}
                 stores={stores} // Truyền danh sách stores xuống
+                filterStore={filterStore}
                 onEditProduct={handleEditProductClick}
+                userRole={userRole}
+                myStoreIds={myStoreIds}
               />
             ))}
           </tbody>

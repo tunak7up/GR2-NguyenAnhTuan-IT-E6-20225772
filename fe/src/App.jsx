@@ -19,6 +19,7 @@ import AddProductPage from "./pages/AddProductPage";
 import AddServicePage from "./pages/AddServicePage";
 import ServiceListPage from "./pages/ServiceListPage";
 import AppointmentManagePage from "./pages/AppointmentManagePage";
+import StoreUserManagePage from "./pages/StoreUserManagePage";
 // ======================================
 import CartPage from "./pages/CartPage";
 import CheckoutPage from "./pages/CheckoutPage";
@@ -96,6 +97,7 @@ function App() {
           <Route path="services/new" element={<AddServicePage />} />
           <Route path="appointments" element={<AppointmentManagePage />} />
           <Route path="users" element={<UserManagePage />} />
+          <Route path="store-users" element={<StoreUserManagePage />} />
           <Route path="orders" element={<OrderManagePage />} />
         </Route>
       </Routes>

@@ -1,5 +1,5 @@
 // === SỬA LẠI IMPORT: Lấy các model từ index.js ===
-const { Inventory, Product, Store } = require('../models'); 
+const { Inventory, Product, Store, StoreUser } = require('../models'); 
 // Giả sử các model đã được nạp trong models/index.js
 
 /**
@@ -36,12 +36,21 @@ exports.getAllInventory = async (req, res) => {
 exports.updateInventoryQuantity = async (req, res) => {
     const { productId, storeId } = req.params;
     const { quantity } = req.body;
+    const userRole = req.user.role;
+    const userId = req.user.id;
 
     if (isNaN(parseInt(quantity)) || parseInt(quantity) < 0) {
         return res.status(400).json({ success: false, message: 'Số lượng không hợp lệ.' });
     }
 
     try {
+        // Warehouse Manager Restriction Check
+        if (userRole === 'ROLE_WAREHOUSE_MANAGER') {
+            const isAssigned = await StoreUser.findOne({ where: { user_id: userId, store_id: storeId } });
+            if (!isAssigned) {
+                return res.status(403).json({ success: false, message: 'Vai trò của bạn không được phép quản lý kho hàng của cơ sở này.' });
+            }
+        }
         // Tìm bản ghi inventory cụ thể
         let inventoryItem = await Inventory.findOne({
             where: {

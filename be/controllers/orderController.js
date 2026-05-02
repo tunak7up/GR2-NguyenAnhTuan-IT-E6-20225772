@@ -1,4 +1,4 @@
-const { sequelize, Order, OrderItem, Product, Cart, CartItem, User } = require('../models');
+const { sequelize, Order, OrderItem, Product, Cart, CartItem, User, OrderHistory } = require('../models');
 
 // Lấy tất cả đơn hàng
 exports.getAllOrders = async (req, res) => {
@@ -172,10 +172,12 @@ exports.createOrder = async (req, res) => {
   }
 };
 
-// Cập nhật trạng thái đơn hàng
+// Cập nhật trạng thái đơn hàng kèm RBAC và History
 exports.updateOrderStatus = async (req, res) => {
   try {
     const { status, payment_status } = req.body;
+    const userRole = req.user.role;
+    const userId = req.user.id; // Người thực hiện
 
     const order = await Order.findByPk(req.params.id);
 
@@ -185,9 +187,53 @@ exports.updateOrderStatus = async (req, res) => {
         .json({ success: false, message: "Không tìm thấy đơn hàng" });
     }
 
-    await order.update({ status, payment_status });
+    const old_status = order.status;
+    const old_payment_status = order.payment_status;
+
+    let new_status = status !== undefined ? status : old_status;
+    let new_payment_status = payment_status !== undefined ? payment_status : old_payment_status;
+
+    // Phân tích quyền
+    if (userRole === 'ROLE_CASHIER') {
+      // Thu ngân chỉ đổi thu tiền, không đổi status
+      new_status = old_status;
+    }
+
+    // Nếu không có thay đổi nào
+    if (old_status === new_status && old_payment_status === new_payment_status) {
+      return res.json({ success: true, data: order, message: "Không có thay đổi" });
+    }
+
+    // Cập nhật db
+    await order.update({ status: new_status, payment_status: new_payment_status });
+
+    // Lưu vết Lịch sử
+    await OrderHistory.create({
+      order_id: order.id,
+      changed_by_user_id: userId,
+      old_status: old_status,
+      new_status: new_status,
+      old_payment_status: old_payment_status,
+      new_payment_status: new_payment_status
+    });
 
     res.json({ success: true, data: order });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// Lấy lịch sử biến động đơn hàng
+exports.getOrderHistories = async (req, res) => {
+  try {
+    const histories = await OrderHistory.findAll({
+      where: { order_id: req.params.id },
+      include: [
+        { model: User, as: 'changer', attributes: ['id', 'name', 'email'] }
+      ],
+      order: [['created_at', 'DESC']]
+    });
+    res.json({ success: true, data: histories });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }

@@ -13,6 +13,7 @@ const authRoutes = require('./authRoutes');
 const serviceRoutes = require('./serviceRoutes');
 const serviceCategoryRoutes = require('./serviceCategoryRoutes');
 const appointmentRoutes = require('./appointmentRoutes');
+const storeUserRoutes = require('./storeUserRoutes');
 
 // API Routes
 router.use('/users', userRoutes);
@@ -27,6 +28,7 @@ router.use('/auth', authRoutes);
 router.use('/services', serviceRoutes);
 router.use('/service-categories', serviceCategoryRoutes);
 router.use('/appointments', appointmentRoutes);
+router.use('/store-users', storeUserRoutes);
 
 // Health check
 router.get('/health', (req, res) => {

@@ -1,7 +1,20 @@
 import React from "react";
 import { NavLink, Link } from "react-router-dom";
+import { useAuth } from '../context/AuthContext';
 
 function AdminHeader() {
+  const { user } = useAuth();
+  
+  // Fake Role kiểm tra nếu context chưa load kịp
+  const userRole = user?.role || user?.role_name || 'ROLE_ADMIN';
+
+  // Điều kiện hiển thị menu
+  const canViewOrders = ['ROLE_ADMIN', 'ROLE_DIRECTOR', 'ROLE_ORDER_MANAGER', 'ROLE_CASHIER'].includes(userRole);
+  const canViewAppointments = ['ROLE_ADMIN', 'ROLE_DIRECTOR', 'ROLE_ORDER_MANAGER', 'ROLE_CASHIER', 'ROLE_TECHNICAL_STAFF'].includes(userRole);
+  const canViewInventory = ['ROLE_ADMIN', 'ROLE_DIRECTOR', 'ROLE_WAREHOUSE_MANAGER', 'ROLE_SALES_STAFF'].includes(userRole);
+  const canViewServicesAndProducts = ['ROLE_ADMIN', 'ROLE_DIRECTOR'].includes(userRole);
+  const canViewUsersAndStores = ['ROLE_ADMIN', 'ROLE_DIRECTOR'].includes(userRole);
+
   return (
     <header>
       <div className="container">
@@ -12,15 +25,27 @@ function AdminHeader() {
             </Link>
           </div>
           <nav className="nav-links">
-            {/* Sử dụng NavLink để có class 'active' */}
             <NavLink to="/">Trang chủ</NavLink>
-            <NavLink to="/admin/orders">Quản lý đơn hàng</NavLink>
-            <NavLink to="/admin/inventory">Quản lý kho</NavLink>
-            <NavLink to="/admin/products/new">Tạo sản phẩm</NavLink>
-            <NavLink to="/admin/services">Quản lý dịch vụ</NavLink>
-            <NavLink to="/admin/services/new">Tạo dịch vụ</NavLink>
-            <NavLink to="/admin/appointments">Quản lý Đặt lịch</NavLink>
-            <NavLink to="/admin/users">Phân quyền</NavLink>
+            
+            {canViewOrders && <NavLink to="/admin/orders">Quản lý đơn hàng</NavLink>}
+            {canViewInventory && <NavLink to="/admin/inventory">Quản lý kho</NavLink>}
+            
+            {canViewServicesAndProducts && (
+              <>
+                <NavLink to="/admin/products/new">Tạo sản phẩm</NavLink>
+                <NavLink to="/admin/services">Quản lý dịch vụ</NavLink>
+                <NavLink to="/admin/services/new">Tạo dịch vụ</NavLink>
+              </>
+            )}
+
+            {canViewAppointments && <NavLink to="/admin/appointments">Quản lý Đặt lịch</NavLink>}
+            
+            {canViewUsersAndStores && (
+              <>
+                <NavLink to="/admin/users">Phân quyền</NavLink>
+                <NavLink to="/admin/store-users">Phân Quản lý kho</NavLink>
+              </>
+            )}
           </nav>
           <div className="nav-icons">
             <div className="user-dropdown">

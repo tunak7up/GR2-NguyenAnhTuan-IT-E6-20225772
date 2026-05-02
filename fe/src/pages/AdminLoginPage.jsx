@@ -25,11 +25,18 @@ function AdminLoginPage() {
         // Lấy user từ localStorage vì state context có thể chưa cập nhật kịp
         const storedUser = JSON.parse(localStorage.getItem('user'));
         
-        if (storedUser && storedUser.role_name === 'ROLE_ADMIN') {
-          // Đúng là Admin -> Vào trang quản trị
+        // Cho phép các nhân sự có Role liên quan đến quản lý truy cập
+        const adminRoles = [
+          'ROLE_ADMIN', 'ROLE_DIRECTOR', 'ROLE_CASHIER', 
+          'ROLE_WAREHOUSE_MANAGER', 'ROLE_ORDER_MANAGER', 
+          'ROLE_TECHNICAL_STAFF', 'ROLE_SALES_STAFF', 'ROLE_CUSTOMER_SERVICE'
+        ];
+        
+        if (storedUser && (adminRoles.includes(storedUser.role_name) || adminRoles.includes(storedUser.role))) {
+          // Đúng là Nhân sự / Admin -> Vào trang quản trị
           navigate('/admin'); 
         } else {
-          // Không phải Admin -> Đăng xuất ngay lập tức và báo lỗi
+          // Không phải Admin/Staff -> Đăng xuất ngay lập tức và báo lỗi
           logout(); 
           setError('Bạn không có quyền truy cập trang quản trị!');
         }

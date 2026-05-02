@@ -38,9 +38,8 @@ const protect = async (req, res, next) => {
 };
 
 // Middleware kiểm tra quyền Admin (ROLE_ADMIN)
+// Khoá mặc định cho Admin toàn quyền (Chỉ ROLE_ADMIN mới qua được)
 const admin = (req, res, next) => {
-  // Vai trò ROLE_ADMIN trong database của bạn là id 9. 
-  // Role name là ROLE_ADMIN (theo users_roles và roles join)
   if (req.user && req.user.role === 'ROLE_ADMIN') { 
     next();
   } else {
@@ -48,4 +47,24 @@ const admin = (req, res, next) => {
   }
 };
 
-module.exports = { protect, admin };
+// Middleware kiểm tra quyền RBAC động
+const authorizeRoles = (...allowedRoles) => {
+  return (req, res, next) => {
+    if (!req.user || !req.user.role) {
+      return res.status(403).json({ success: false, message: 'Bạn không có quyền truy cập' });
+    }
+
+    // Role Admin mặc định luôn có quyền vào tất cả các Route cấu hình RBAC (Trừ phân đoạn code chặn riêng)
+    if (req.user.role === 'ROLE_ADMIN') {
+      return next();
+    }
+
+    if (allowedRoles.includes(req.user.role)) {
+      return next();
+    }
+
+    return res.status(403).json({ success: false, message: 'Vai trò của bạn không được phép sử dụng chức năng này' });
+  };
+};
+
+module.exports = { protect, admin, authorizeRoles };

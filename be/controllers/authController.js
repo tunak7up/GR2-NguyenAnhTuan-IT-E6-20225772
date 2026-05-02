@@ -34,11 +34,14 @@ exports.register = async (req, res) => {
       updated_at: new Date(),
     });
 
-    // 4. Gán quyền ROLE_CUSTOMER (ID = 1)
-    await UserRole.create({
-      user_id: newUser.id,
-      role_id: 1,
-    });
+    // 4. Lấy ID của ROLE_USER thay vì hardcode
+    const defaultRole = await Role.findOne({ where: { name: 'ROLE_USER' } });
+    if (defaultRole) {
+      await UserRole.create({
+        user_id: newUser.id,
+        role_id: defaultRole.id,
+      });
+    }
 
     res
       .status(201)
@@ -86,7 +89,7 @@ exports.login = async (req, res) => {
     const roles = user.roles.map((r) => r.name);
     const mainRole = roles.includes("ROLE_ADMIN")
       ? "ROLE_ADMIN"
-      : roles[0] || "ROLE_CUSTOMER";
+      : roles[0] || "ROLE_USER";
     const mainRoleId = user.roles.find((r) => r.name === mainRole)?.id;
 
     // 4. Tạo JWT Token
@@ -101,7 +104,7 @@ exports.login = async (req, res) => {
     const userData = user.toJSON();
     delete userData.password;
     delete userData.roles; // Xóa roles để gọn data
-    userData.role_name = mainRole; // Trả về tên role (ROLE_ADMIN hoặc ROLE_CUSTOMER)
+    userData.role_name = mainRole; // Trả về tên role (ROLE_ADMIN hoặc ROLE_USER)
     userData.role_id = mainRoleId;
 
     res.json({

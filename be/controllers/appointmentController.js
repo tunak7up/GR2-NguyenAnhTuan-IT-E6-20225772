@@ -1,4 +1,4 @@
-const { Appointment, Service, Store, User } = require('../models');
+const { Appointment, Service, Store, User, AppointmentHistory } = require('../models');
 
 const appointmentController = {
   // Đặt lịch mới
@@ -100,11 +100,29 @@ const appointmentController = {
     }
   },
 
+  // Lấy lịch sử biến động Appointment
+  getAppointmentHistories: async (req, res) => {
+    try {
+      const histories = await AppointmentHistory.findAll({
+        where: { appointment_id: req.params.id },
+        include: [
+          { model: User, as: 'changer', attributes: ['id', 'name', 'email'] }
+        ],
+        order: [['created_at', 'DESC']]
+      });
+      res.json({ success: true, data: histories });
+    } catch (error) {
+      res.status(500).json({ success: false, message: error.message });
+    }
+  },
+
   // Admin hoặc Kỹ thuật viên cập nhật lịch đặt
   updateAppointment: async (req, res) => {
     try {
       const { id } = req.params;
-      const { status, technician_id, note } = req.body;
+      const { status, payment_status, technician_id, note } = req.body;
+      const userRole = req.user.role;
+      const userId = req.user.id;
 
       const appointment = await Appointment.findByPk(id);
       if (!appointment) {
@@ -114,10 +132,52 @@ const appointmentController = {
         });
       }
 
+      const old_status = appointment.status;
+      const old_payment_status = appointment.payment_status;
+      const old_technician_id = appointment.technician_id;
+      const old_note = appointment.note;
+
+      let new_status = status !== undefined ? status : old_status;
+      let new_payment_status = payment_status !== undefined ? payment_status : old_payment_status;
+      let new_technician_id = technician_id !== undefined ? technician_id : old_technician_id;
+      let new_note = note !== undefined ? note : old_note;
+
+      // Phân tích quyền
+      if (userRole === 'ROLE_CASHIER') {
+        new_status = old_status;
+        new_technician_id = old_technician_id;
+        new_note = old_note;
+      } else if (userRole === 'ROLE_TECHNICAL_STAFF') {
+        new_payment_status = old_payment_status;
+      }
+
+      // Check thay đổi
+      if (
+        old_status === new_status &&
+        old_payment_status === new_payment_status &&
+        old_technician_id == new_technician_id &&
+        old_note === new_note
+      ) {
+        return res.json({ success: true, message: "Không có thay đổi", data: appointment });
+      }
+
       await appointment.update({
-        status: status !== undefined ? status : appointment.status,
-        technician_id: technician_id !== undefined ? technician_id : appointment.technician_id,
-        note: note !== undefined ? note : appointment.note
+        status: new_status,
+        payment_status: new_payment_status,
+        technician_id: new_technician_id,
+        note: new_note
+      });
+
+      // Lưu vết Lịch sử
+      await AppointmentHistory.create({
+        appointment_id: appointment.id,
+        changed_by_user_id: userId,
+        old_status: old_status,
+        new_status: new_status,
+        old_payment_status: old_payment_status,
+        new_payment_status: new_payment_status,
+        old_technician_id: old_technician_id,
+        new_technician_id: new_technician_id
       });
 
       // Lấy lại record mới đã có include để trả về FE

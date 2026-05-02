@@ -16,6 +16,9 @@ const TechTask = require("./TechTask");
 const ServiceCategory = require("./ServiceCategory");
 const Service = require("./Service");
 const Appointment = require("./Appointment");
+const StoreUser = require("./StoreUser");
+const OrderHistory = require("./OrderHistory");
+const AppointmentHistory = require("./AppointmentHistory");
 
 // Định nghĩa quan hệ giữa các model
 
@@ -107,6 +110,38 @@ Appointment.belongsTo(Store, { foreignKey: "store_id", as: "store" });
 User.hasMany(Appointment, { foreignKey: "technician_id", as: "tasks" });
 Appointment.belongsTo(User, { foreignKey: "technician_id", as: "technician" });
 
+// Store - User (Many-to-Many cho quản lý kho)
+Store.belongsToMany(User, {
+  through: StoreUser,
+  foreignKey: "store_id",
+  otherKey: "user_id",
+  as: "managers",
+});
+User.belongsToMany(Store, {
+  through: StoreUser,
+  foreignKey: "user_id",
+  otherKey: "store_id",
+  as: "managedStores",
+});
+StoreUser.belongsTo(Store, { foreignKey: 'store_id', as: 'store' });
+StoreUser.belongsTo(User, { foreignKey: 'user_id', as: 'user' });
+
+// Order - OrderHistory (One-to-Many)
+Order.hasMany(OrderHistory, { foreignKey: "order_id", as: "histories" });
+OrderHistory.belongsTo(Order, { foreignKey: "order_id", as: "order" });
+
+// User - OrderHistory (Người thay đổi)
+User.hasMany(OrderHistory, { foreignKey: "changed_by_user_id", as: "changedOrders" });
+OrderHistory.belongsTo(User, { foreignKey: "changed_by_user_id", as: "changer" });
+
+// Appointment - AppointmentHistory (One-to-Many)
+Appointment.hasMany(AppointmentHistory, { foreignKey: "appointment_id", as: "histories" });
+AppointmentHistory.belongsTo(Appointment, { foreignKey: "appointment_id", as: "appointment" });
+
+// User - AppointmentHistory (Người thay đổi)
+User.hasMany(AppointmentHistory, { foreignKey: "changed_by_user_id", as: "changedAppointments" });
+AppointmentHistory.belongsTo(User, { foreignKey: "changed_by_user_id", as: "changer" });
+
 // Sync database
 const syncDatabase = async () => {
   try {
@@ -136,5 +171,8 @@ module.exports = {
   ServiceCategory,
   Service,
   Appointment,
+  StoreUser,
+  OrderHistory,
+  AppointmentHistory,
   syncDatabase,
 };

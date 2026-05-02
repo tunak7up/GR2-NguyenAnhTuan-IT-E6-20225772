@@ -1,17 +1,11 @@
 import React, { useState, useEffect } from "react";
 
 const ROLES = [
-  { id: 1, name: "ROLE_CUSTOMER", desc: "Người sử dụng dịch vụ hoặc mua hàng" },
   { id: 2, name: "ROLE_CASHIER", desc: "Phụ trách thanh toán và hóa đơn" },
   {
     id: 3,
     name: "ROLE_WAREHOUSE_MANAGER",
     desc: "Quản lý hàng tồn kho và nhập xuất",
-  },
-  {
-    id: 4,
-    name: "ROLE_HR_MANAGER",
-    desc: "Quản lý thông tin và công việc nhân viên",
   },
   {
     id: 5,
@@ -25,7 +19,7 @@ const ROLES = [
     name: "ROLE_CUSTOMER_SERVICE",
     desc: "Nhân viên chăm sóc khách hàng",
   },
-  { id: 9, name: "ROLE_ADMIN", desc: "Quản trị hệ thống và phân quyền" },
+  { id: 9, name: "ROLE_ADMIN", desc: "Quản trị hệ thống toàn quyền" },
   {
     id: 10,
     name: "ROLE_DIRECTOR",
@@ -34,7 +28,12 @@ const ROLES = [
   {
     id: 11,
     name: "ROLE_USER",
-    desc: "Vai trò mặc định cho người dùng hệ thống",
+    desc: "Vai trò mặc định cho khách hàng",
+  },
+  {
+    id: 12,
+    name: "ROLE_ORDER_MANAGER",
+    desc: "Người phụ trách quản lý đơn hàng chuyên sâu",
   },
 ];
 

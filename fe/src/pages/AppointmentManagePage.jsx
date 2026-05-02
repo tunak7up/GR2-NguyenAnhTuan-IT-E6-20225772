@@ -4,9 +4,10 @@ import { useAuth } from '../context/AuthContext';
 
 const API_URL = 'http://localhost:3000/api';
 
-const EditAppointmentModal = ({ appointment, technicians, isOpen, onClose, onSave }) => {
+const EditAppointmentModal = ({ appointment, technicians, isOpen, onClose, onSave, userRole, histories }) => {
   const [formData, setFormData] = useState({ 
     status: '',
+    payment_status: '',
     technician_id: ''
   });
 
@@ -14,6 +15,7 @@ const EditAppointmentModal = ({ appointment, technicians, isOpen, onClose, onSav
     if (appointment) {
       setFormData({
         status: appointment.status || 'pending',
+        payment_status: appointment.payment_status || 'Unpaid',
         technician_id: appointment.technician_id || ''
       });
     }
@@ -30,6 +32,7 @@ const EditAppointmentModal = ({ appointment, technicians, isOpen, onClose, onSav
     onSave({
       id: appointment.id,
       status: formData.status,
+      payment_status: formData.payment_status,
       technician_id: formData.technician_id ? parseInt(formData.technician_id) : null
     });
   };
@@ -50,20 +53,37 @@ const EditAppointmentModal = ({ appointment, technicians, isOpen, onClose, onSav
           <p><strong>Mô tả lỗi:</strong> {appointment.note || 'Không có ghi chú'}</p>
         </div>
 
-        <div className="form-group" style={{ marginBottom: '15px' }}>
-          <label style={{ display: 'block', marginBottom: '5px', fontWeight: 'bold' }}>Trạng thái</label>
-          <select 
-            name="status" 
-            value={formData.status} 
-            onChange={handleChange}
-            style={{ width: '100%', padding: '10px', borderRadius: '4px', border: '1px solid #ccc' }}
-          >
-            <option value="pending">Chờ xác nhận</option>
-            <option value="assigned">Đã phân công</option>
-            <option value="in_progress">Đang xử lý</option>
-            <option value="completed">Đã hoàn thành</option>
-            <option value="cancelled">Đã hủy</option>
-          </select>
+        <div style={{ display: 'flex', gap: '15px', marginBottom: '15px' }}>
+          <div className="form-group" style={{ flex: 1 }}>
+            <label style={{ display: 'block', marginBottom: '5px', fontWeight: 'bold' }}>Trạng thái Đặt lịch</label>
+            <select 
+              name="status" 
+              value={formData.status} 
+              onChange={handleChange}
+              disabled={userRole === 'ROLE_CASHIER'}
+              style={{ width: '100%', padding: '10px', borderRadius: '4px', border: '1px solid #ccc' }}
+            >
+              <option value="pending">Chờ xác nhận</option>
+              <option value="assigned">Đã phân công</option>
+              <option value="in_progress">Đang xử lý</option>
+              <option value="completed">Đã hoàn thành</option>
+              <option value="cancelled">Đã hủy</option>
+            </select>
+          </div>
+          
+          <div className="form-group" style={{ flex: 1 }}>
+            <label style={{ display: 'block', marginBottom: '5px', fontWeight: 'bold' }}>Thanh toán</label>
+            <select 
+              name="payment_status" 
+              value={formData.payment_status} 
+              onChange={handleChange}
+              disabled={userRole === 'ROLE_TECHNICAL_STAFF'}
+              style={{ width: '100%', padding: '10px', borderRadius: '4px', border: '1px solid #ccc' }}
+            >
+              <option value="Unpaid">Chưa thanh toán</option>
+              <option value="Paid">Đã thanh toán</option>
+            </select>
+          </div>
         </div>
 
         <div className="form-group" style={{ marginBottom: '15px' }}>
@@ -72,6 +92,7 @@ const EditAppointmentModal = ({ appointment, technicians, isOpen, onClose, onSav
             name="technician_id" 
             value={formData.technician_id || ''} 
             onChange={handleChange}
+            disabled={userRole === 'ROLE_CASHIER'}
             style={{ width: '100%', padding: '10px', borderRadius: '4px', border: '1px solid #ccc' }}
           >
             <option value="">-- Chưa phân công --</option>
@@ -79,6 +100,27 @@ const EditAppointmentModal = ({ appointment, technicians, isOpen, onClose, onSav
               <option key={tech.id} value={tech.id}>{tech.name} ({tech.phone || 'Chưa có SĐT'})</option>
             ))}
           </select>
+        </div>
+
+        <h3 style={{fontSize: '14px', marginBottom: '10px', marginTop: '20px', color: '#333'}}>
+          <i className="fas fa-history"></i> Lịch sử cập nhật
+        </h3>
+        <div style={{background: '#f9f9f9', padding: '10px', borderRadius: '5px', maxHeight: '100px', overflowY: 'auto', fontSize: '13px'}}>
+          {histories.length === 0 ? (
+            <p style={{color: '#666', margin: 0}}>Chưa có lịch sử nào.</p>
+          ) : (
+            <ul style={{listStyle: 'none', padding: 0, margin: 0}}>
+              {histories.map(h => (
+                 <li key={h.id} style={{marginBottom: '5px', borderBottom: '1px solid #eee', paddingBottom: '3px'}}>
+                   <strong>{new Date(h.created_at).toLocaleString('vi-VN')}</strong> - 
+                   <span style={{color: '#0056b3'}}> {h.changer?.name || 'Ai đó'}</span>: 
+                   {h.old_status !== h.new_status && ` [Status: ${h.old_status || ''} ➡️ ${h.new_status}]`}
+                   {h.old_payment_status !== h.new_payment_status && ` [T.Toán: ${h.old_payment_status || ''} ➡️ ${h.new_payment_status}]`}
+                   {h.old_technician_id !== h.new_technician_id && ` [Phân công đổi]`}
+                 </li>
+              ))}
+            </ul>
+          )}
         </div>
 
         <div className="modal-actions" style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '20px' }}>
@@ -95,7 +137,9 @@ function AppointmentManagePage() {
   const [technicians, setTechnicians] = useState([]);
   const [loading, setLoading] = useState(true);
   const [editingAppointment, setEditingAppointment] = useState(null);
-  const { token } = useAuth(); // Assume we could get token from context, but we will fallback to localStorage
+  const [histories, setHistories] = useState([]);
+  const { user } = useAuth();
+  const userRole = user?.role || user?.role_name || 'ROLE_ADMIN';
 
   useEffect(() => {
     fetchData();
@@ -130,8 +174,17 @@ function AppointmentManagePage() {
     }
   };
 
-  const handleEditClick = (appointment) => {
+  const handleEditClick = async (appointment) => {
     setEditingAppointment(appointment);
+    setHistories([]);
+    try {
+      const res = await axios.get(`${API_URL}/appointments/${appointment.id}/history`, getAuthHeaders());
+      if (res.data.success) {
+        setHistories(res.data.data);
+      }
+    } catch(err) {
+      console.log('Lỗi lấy lịch sử:', err);
+    }
   };
 
   const handleSaveAppointment = async (updateData) => {
@@ -186,6 +239,7 @@ function AppointmentManagePage() {
                 <th style={{ padding: '12px', textAlign: 'left', borderBottom: '1px solid #ddd' }}>Dịch vụ</th>
                 <th style={{ padding: '12px', textAlign: 'left', borderBottom: '1px solid #ddd' }}>Thời gian tới</th>
                 <th style={{ padding: '12px', textAlign: 'left', borderBottom: '1px solid #ddd' }}>Kỹ thuật viên</th>
+                <th style={{ padding: '12px', textAlign: 'left', borderBottom: '1px solid #ddd' }}>Thanh toán</th>
                 <th style={{ padding: '12px', textAlign: 'left', borderBottom: '1px solid #ddd' }}>Trạng thái</th>
                 <th style={{ padding: '12px', textAlign: 'center', borderBottom: '1px solid #ddd' }}>Hành Động</th>
               </tr>
@@ -206,6 +260,13 @@ function AppointmentManagePage() {
                       <span style={{ color: '#0056b3', fontWeight: 'bold' }}><i className="fas fa-tools" style={{marginRight: '5px'}}></i>{app.technician.name}</span>
                     ) : (
                       <span style={{ color: '#999', fontStyle: 'italic' }}>Chưa phân công</span>
+                    )}
+                  </td>
+                  <td style={{ padding: '12px' }}>
+                    {app.payment_status === 'Paid' ? (
+                      <span style={{ color: 'green', fontWeight: 'bold' }}>Đã thanh toán</span>
+                    ) : (
+                      <span style={{ color: 'red', fontWeight: 'bold' }}>Chưa TT</span>
                     )}
                   </td>
                   <td style={{ padding: '12px' }}>
@@ -237,13 +298,14 @@ function AppointmentManagePage() {
         </div>
       )}
 
-      {/* Edit Modal */}
       <EditAppointmentModal 
         appointment={editingAppointment} 
         technicians={technicians} 
         isOpen={!!editingAppointment} 
         onClose={() => setEditingAppointment(null)} 
-        onSave={handleSaveAppointment} 
+        onSave={handleSaveAppointment}
+        userRole={userRole}
+        histories={histories}
       />
     </div>
   );
