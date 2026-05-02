@@ -19,6 +19,9 @@ const Appointment = require("./Appointment");
 const StoreUser = require("./StoreUser");
 const OrderHistory = require("./OrderHistory");
 const AppointmentHistory = require("./AppointmentHistory");
+const ImportReceipt = require("./ImportReceipt");
+const ImportReceiptDetail = require("./ImportReceiptDetail");
+const StockAdjustment = require("./StockAdjustment");
 
 // Định nghĩa quan hệ giữa các model
 
@@ -92,7 +95,10 @@ TechTask.belongsTo(User, { foreignKey: "user_id", as: "assignee" });
 
 // ServiceCategory - Service (One-to-Many)
 ServiceCategory.hasMany(Service, { foreignKey: "category_id", as: "services" });
-Service.belongsTo(ServiceCategory, { foreignKey: "category_id", as: "category" });
+Service.belongsTo(ServiceCategory, {
+  foreignKey: "category_id",
+  as: "category",
+});
 
 // User - Appointment (One-to-Many)
 User.hasMany(Appointment, { foreignKey: "user_id", as: "appointments" });
@@ -123,32 +129,76 @@ User.belongsToMany(Store, {
   otherKey: "store_id",
   as: "managedStores",
 });
-StoreUser.belongsTo(Store, { foreignKey: 'store_id', as: 'store' });
-StoreUser.belongsTo(User, { foreignKey: 'user_id', as: 'user' });
+StoreUser.belongsTo(Store, { foreignKey: "store_id", as: "store" });
+StoreUser.belongsTo(User, { foreignKey: "user_id", as: "user" });
 
 // Order - OrderHistory (One-to-Many)
 Order.hasMany(OrderHistory, { foreignKey: "order_id", as: "histories" });
 OrderHistory.belongsTo(Order, { foreignKey: "order_id", as: "order" });
 
 // User - OrderHistory (Người thay đổi)
-User.hasMany(OrderHistory, { foreignKey: "changed_by_user_id", as: "changedOrders" });
-OrderHistory.belongsTo(User, { foreignKey: "changed_by_user_id", as: "changer" });
+User.hasMany(OrderHistory, {
+  foreignKey: "changed_by_user_id",
+  as: "changedOrders",
+});
+OrderHistory.belongsTo(User, {
+  foreignKey: "changed_by_user_id",
+  as: "changer",
+});
 
 // Appointment - AppointmentHistory (One-to-Many)
-Appointment.hasMany(AppointmentHistory, { foreignKey: "appointment_id", as: "histories" });
-AppointmentHistory.belongsTo(Appointment, { foreignKey: "appointment_id", as: "appointment" });
+Appointment.hasMany(AppointmentHistory, {
+  foreignKey: "appointment_id",
+  as: "histories",
+});
+AppointmentHistory.belongsTo(Appointment, {
+  foreignKey: "appointment_id",
+  as: "appointment",
+});
 
 // User - AppointmentHistory (Người thay đổi)
-User.hasMany(AppointmentHistory, { foreignKey: "changed_by_user_id", as: "changedAppointments" });
-AppointmentHistory.belongsTo(User, { foreignKey: "changed_by_user_id", as: "changer" });
+User.hasMany(AppointmentHistory, {
+  foreignKey: "changed_by_user_id",
+  as: "changedAppointments",
+});
+AppointmentHistory.belongsTo(User, {
+  foreignKey: "changed_by_user_id",
+  as: "changer",
+});
+
+// User - ImportReceipt (Người tạo phiếu nhập)
+User.hasMany(ImportReceipt, { foreignKey: "created_by", as: "importReceipts" });
+ImportReceipt.belongsTo(User, { foreignKey: "created_by", as: "creator" });
+
+// ImportReceipt - ImportReceiptDetail (Chi tiết phiếu nhập)
+ImportReceipt.hasMany(ImportReceiptDetail, { foreignKey: "receipt_id", as: "details" });
+ImportReceiptDetail.belongsTo(ImportReceipt, { foreignKey: "receipt_id", as: "receipt" });
+
+// Product - ImportReceiptDetail
+Product.hasMany(ImportReceiptDetail, { foreignKey: "product_id", as: "importDetails" });
+ImportReceiptDetail.belongsTo(Product, { foreignKey: "product_id", as: "product" });
+
+// Store - ImportReceiptDetail
+Store.hasMany(ImportReceiptDetail, { foreignKey: "store_id", as: "importDetails" });
+ImportReceiptDetail.belongsTo(Store, { foreignKey: "store_id", as: "store" });
+
+// StockAdjustment Associations
+Product.hasMany(StockAdjustment, { foreignKey: "product_id", as: "stockAdjustments" });
+StockAdjustment.belongsTo(Product, { foreignKey: "product_id", as: "product" });
+
+User.hasMany(StockAdjustment, { foreignKey: "adjusted_by", as: "stockAdjustments" });
+StockAdjustment.belongsTo(User, { foreignKey: "adjusted_by", as: "adjuster" });
+
+Store.hasMany(StockAdjustment, { foreignKey: "store_id", as: "stockAdjustments" });
+StockAdjustment.belongsTo(Store, { foreignKey: "store_id", as: "store" });
 
 // Sync database
 const syncDatabase = async () => {
   try {
     await sequelize.sync({ alter: false });
-    console.log("✓ Database synced successfully");
+    console.log("Database synced successfully");
   } catch (error) {
-    console.error("✗ Error syncing database:", error);
+    console.error("Error syncing database:", error);
   }
 };
 
@@ -174,5 +224,8 @@ module.exports = {
   StoreUser,
   OrderHistory,
   AppointmentHistory,
+  ImportReceipt,
+  ImportReceiptDetail,
+  StockAdjustment,
   syncDatabase,
 };

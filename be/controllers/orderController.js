@@ -172,6 +172,80 @@ exports.createOrder = async (req, res) => {
   }
 };
 
+// Tạo đơn hàng bởi Nhân viên (POS)
+exports.createStaffOrder = async (req, res) => {
+  const transaction = await sequelize.transaction();
+  try {
+    const { items, shipping_info, payment_method, note } = req.body;
+    
+    // Hardcode user_id = 34 cho mọi đơn hàng khách lẻ tới cửa hàng
+    const user_id = 34;
+
+    let total_amount = 0;
+    const orderItemsData = [];
+
+    for (const item of items) {
+      const product = await Product.findByPk(item.product_id || item.product.id);
+      if (!product) throw new Error(`Sản phẩm ID ${item.product_id} không tồn tại`);
+
+      const price = product.price * (1 - (product.discount || 0) / 100);
+      total_amount += price * item.quantity;
+
+      orderItemsData.push({
+        product_id: product.id,
+        quantity: item.quantity,
+        price_at_order: price,
+      });
+    }
+
+    // Đơn tạo bởi nhân viên tại quầy mặc định phí ship = 0đ
+    const shipping_fee = 0;
+    total_amount += shipping_fee;
+
+    // Tạo Order
+    const order = await Order.create(
+      {
+        user_id,
+        order_date: new Date(),
+        total_amount,
+        status: "Pending", // Staff order có thể Pending hoặc Completed tuỳ nghiệp vụ, mặc định Pending
+        receiver_name: shipping_info.fullName,
+        shipping_phone: shipping_info.phone,
+        shipping_address: shipping_info.address || "Mua tại cửa hàng",
+        shipping_city: shipping_info.city || "N/A",
+        shipping_district: shipping_info.district || "N/A",
+        payment_method,
+        payment_status: "Unpaid", // Nếu staff chọn thanh toán ngay có thể cập nhật sau
+        notes: note,
+      },
+      { transaction }
+    );
+
+    const itemsToCreate = orderItemsData.map((item) => ({ ...item, order_id: order.id }));
+    await OrderItem.bulkCreate(itemsToCreate, { transaction });
+
+    await transaction.commit();
+
+    const createdOrder = await Order.findByPk(order.id, {
+      include: [
+        {
+          model: OrderItem,
+          as: "items",
+          include: [{ model: Product, as: "product", attributes: ["id", "title", "thumbnail"] }],
+        },
+      ],
+    });
+
+    res.status(201).json({ success: true, data: createdOrder });
+  } catch (error) {
+    if (!transaction.finished) {
+      await transaction.rollback();
+    }
+    console.error("Lỗi tạo đơn hàng POS (Lỗi gốc):", error);
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
 // Cập nhật trạng thái đơn hàng kèm RBAC và History
 exports.updateOrderStatus = async (req, res) => {
   try {

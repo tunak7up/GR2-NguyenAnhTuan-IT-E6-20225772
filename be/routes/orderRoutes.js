@@ -7,6 +7,9 @@ const { protect, authorizeRoles } = require('../middleware/authMiddleware');
 // Mở cho khách hàng hoặc auth tuỳ thiết kế, ở đây tạm giữ nguyên
 router.post('/', orderController.createOrder);
 
+// Tạo đơn hàng tại quầy (POS)
+router.post('/staff', protect, authorizeRoles('ROLE_ADMIN', 'ROLE_DIRECTOR', 'ROLE_SALES_STAFF'), orderController.createStaffOrder);
+
 // 2. Lấy tất cả đơn hàng cho Admin
 router.get('/', protect, authorizeRoles('ROLE_DIRECTOR', 'ROLE_ORDER_MANAGER', 'ROLE_CASHIER'), orderController.getAllOrders);
 

@@ -10,6 +10,7 @@ function AdminHeader() {
 
   // Điều kiện hiển thị menu
   const canViewOrders = ['ROLE_ADMIN', 'ROLE_DIRECTOR', 'ROLE_ORDER_MANAGER', 'ROLE_CASHIER'].includes(userRole);
+  const canCreateOrders = ['ROLE_ADMIN', 'ROLE_DIRECTOR', 'ROLE_SALES_STAFF'].includes(userRole);
   const canViewAppointments = ['ROLE_ADMIN', 'ROLE_DIRECTOR', 'ROLE_ORDER_MANAGER', 'ROLE_CASHIER', 'ROLE_TECHNICAL_STAFF'].includes(userRole);
   const canViewInventory = ['ROLE_ADMIN', 'ROLE_DIRECTOR', 'ROLE_WAREHOUSE_MANAGER', 'ROLE_SALES_STAFF'].includes(userRole);
   const canViewServicesAndProducts = ['ROLE_ADMIN', 'ROLE_DIRECTOR'].includes(userRole);
@@ -28,6 +29,7 @@ function AdminHeader() {
             <NavLink to="/">Trang chủ</NavLink>
             
             {canViewOrders && <NavLink to="/admin/orders">Quản lý đơn hàng</NavLink>}
+            {canCreateOrders && <NavLink to="/admin/create-order">Tạo đơn hàng</NavLink>}
             {canViewInventory && <NavLink to="/admin/inventory">Quản lý kho</NavLink>}
             
             {canViewServicesAndProducts && (

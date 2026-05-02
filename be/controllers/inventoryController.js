@@ -1,5 +1,5 @@
 // === SỬA LẠI IMPORT: Lấy các model từ index.js ===
-const { Inventory, Product, Store, StoreUser } = require('../models'); 
+const { Inventory, Product, Store, StoreUser, StockAdjustment } = require('../models'); 
 // Giả sử các model đã được nạp trong models/index.js
 
 /**
@@ -35,7 +35,7 @@ exports.getAllInventory = async (req, res) => {
  */
 exports.updateInventoryQuantity = async (req, res) => {
     const { productId, storeId } = req.params;
-    const { quantity } = req.body;
+    const { quantity, reason } = req.body;
     const userRole = req.user.role;
     const userId = req.user.id;
 
@@ -51,6 +51,9 @@ exports.updateInventoryQuantity = async (req, res) => {
                 return res.status(403).json({ success: false, message: 'Vai trò của bạn không được phép quản lý kho hàng của cơ sở này.' });
             }
         }
+        
+        let old_quantity = 0;
+        
         // Tìm bản ghi inventory cụ thể
         let inventoryItem = await Inventory.findOne({
             where: {
@@ -60,6 +63,7 @@ exports.updateInventoryQuantity = async (req, res) => {
         });
 
         if (inventoryItem) {
+            old_quantity = inventoryItem.quantity;
             // Nếu tìm thấy, cập nhật nó
             await inventoryItem.update({ quantity: parseInt(quantity) });
         } else {
@@ -70,6 +74,16 @@ exports.updateInventoryQuantity = async (req, res) => {
                 quantity: parseInt(quantity)
             });
         }
+
+        // Lưu log StockAdjustment
+        await StockAdjustment.create({
+            product_id: productId,
+            adjusted_by: userId,
+            old_quantity: old_quantity,
+            new_quantity: parseInt(quantity),
+            reason: reason || "Chỉnh sửa thủ công",
+            store_id: storeId
+        });
 
         res.json({ 
             success: true, 

@@ -1,14 +1,15 @@
 import React, { useState, useEffect, useMemo } from "react";
 import axios from "axios";
 import EditProductModal from "../components/EditProductModal";
+import AdjustStockModal from "../components/AdjustStockModal";
 import { useAuth } from '../context/AuthContext';
+import { Link } from "react-router-dom";
 
 const API_URL = "http://localhost:3000/api";
 
 // === Component con: Quản lý 1 dòng sản phẩm ===
 // Tách ra cho dễ quản lý state
-const ProductInventoryRow = ({ product, stores, filterStore, userRole, myStoreIds }) => {
-  const [editingStock, setEditingStock] = useState({}); // { storeId: 1, quantity: 15 }
+const ProductInventoryRow = ({ product, stores, filterStore, userRole, myStoreIds, onOpenAdjustModal }) => {
 
   const getHeaders = () => {
     return { headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } };
@@ -40,64 +41,14 @@ const ProductInventoryRow = ({ product, stores, filterStore, userRole, myStoreId
   };
   const status = getStatus();
 
-  // Xử lý khi bấm nút "Chỉnh sửa"
-  const handleEditClick = (storeId, currentQuantity) => {
-    setEditingStock({ storeId: storeId, quantity: currentQuantity });
-  };
-
-  // Xử lý khi thay đổi input
-  const handleQuantityChange = (e) => {
-    setEditingStock((prev) => ({ ...prev, quantity: e.target.value }));
-  };
-
-  // Xử lý khi bấm Enter (Lưu)
-  const handleSaveStock = async (e) => {
-    if (e.key === "Enter" || e.type === "blur") {
-      const { storeId, quantity } = editingStock;
-      const numericQuantity = parseInt(quantity);
-
-      if (isNaN(numericQuantity) || numericQuantity < 0) {
-        alert("Số lượng không hợp lệ");
-        // Reset lại
-        setEditingStock({});
-        return;
-      }
-
-      try {
-        // Gọi API PUT (dựa trên inventoryRoutes.js)
-        await axios.put(
-          `${API_URL}/inventory/quick-update/${product.id}/${storeId}`,
-          { quantity: numericQuantity },
-          getHeaders()
-        );
-
-        // TODO: Cập nhật state ở component cha (InventoryPage)
-        // Đây là cách đơn giản:
-        const invIndex = product.inventories.findIndex(
-          (inv) => inv.store_id === storeId
-        );
-        if (invIndex > -1) {
-          product.inventories[invIndex].quantity = numericQuantity;
-        } else {
-          product.inventories.push({
-            product_id: product.id,
-            store_id: storeId,
-            quantity: numericQuantity,
-            store: stores.find((s) => s.id === storeId),
-          });
-        }
-
-        alert("Cập nhật thành công!");
-      } catch (err) {
-        console.error("Lỗi cập nhật kho:", err);
-        alert("Lỗi! Không thể cập nhật kho.");
-      } finally {
-        setEditingStock({}); // Đóng input
-      }
+  // Xử lý khi bấm nút "Chỉnh sửa" để đẩy sự kiện lên cha mở Modal
+  const handleEditClick = (storeId, currentQuantity, title) => {
+    if (onOpenAdjustModal) {
+      onOpenAdjustModal(product, storeId, currentQuantity);
     }
   };
 
-  const isEditingThisStore = filterStore !== 'all' && editingStock.storeId === parseInt(filterStore);
+
   const canEdit = filterStore !== 'all' && (
       userRole === 'ROLE_ADMIN' || userRole === 'ROLE_DIRECTOR' || 
       (userRole === 'ROLE_WAREHOUSE_MANAGER' && myStoreIds.includes(parseInt(filterStore)))
@@ -115,33 +66,19 @@ const ProductInventoryRow = ({ product, stores, filterStore, userRole, myStoreId
         </div>
       </td>
       <td>
-        <div className="stock-quantity">
-          {isEditingThisStore ? (
-            <input
-              type="number"
-              value={editingStock.quantity}
-              onChange={handleQuantityChange}
-              onKeyDown={handleSaveStock}
-              onBlur={handleSaveStock} // Lưu khi click ra ngoài
-              autoFocus
-              style={{ width: "80px", padding: "5px" }}
-            />
-          ) : (
-            <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-              <span className="quantity" style={{ fontWeight: 'bold' }}>{displayQuantity}</span>
-              {canEdit && (
-                <button
-                  className="btn-adjust"
-                  onClick={() =>
-                    handleEditClick(parseInt(filterStore), displayQuantity)
-                  }
-                  title="Chỉnh sửa số lượng kho này"
-                  style={{ background: 'transparent', border: 'none', cursor: 'pointer' }}
-                >
-                  <i style={{ color: "red" }} className="fa-solid fa-pen-to-square"></i> Sửa
-                </button>
-              )}
-            </div>
+        <div className="stock-quantity" style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+          <span className="quantity" style={{ fontWeight: 'bold' }}>{displayQuantity}</span>
+          {canEdit && (
+            <button
+              className="btn-adjust"
+              onClick={() =>
+                handleEditClick(parseInt(filterStore), displayQuantity, product.title)
+              }
+              title="Điều chỉnh tồn kho"
+              style={{ background: 'transparent', border: 'none', cursor: 'pointer' }}
+            >
+              <i style={{ color: "red" }} className="fa-solid fa-pen-to-square"></i> Sửa
+            </button>
           )}
         </div>
       </td>
@@ -174,7 +111,8 @@ function InventoryPage() {
   const userRole = user?.role || user?.role_name || 'ROLE_ADMIN';
   const [myStoreIds, setMyStoreIds] = useState([]);
 
-  // State edit modal
+  // State cho Adjust Modal
+  const [adjustModalData, setAdjustModalData] = useState(null);
   const [editingProduct, setEditingProduct] = useState(null);
 
   // Tải tất cả dữ liệu ban đầu
@@ -268,6 +206,45 @@ function InventoryPage() {
     }
   };
 
+  // Logic lưu dữ liệu Modal
+  const handleSaveAdjustment = async (storeId, newQuantity, reason) => {
+    try {
+      const token = localStorage.getItem('token');
+      await axios.put(
+        `${API_URL}/inventory/quick-update/${adjustModalData.product.id}/${storeId}`,
+        { quantity: parseInt(newQuantity), reason: reason },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+
+      // Cập nhật lại local state
+      setProducts((prevProducts) =>
+        prevProducts.map((p) => {
+          if (p.id === adjustModalData.product.id) {
+            const newInventories = [...p.inventories];
+            const invIndex = newInventories.findIndex((inv) => inv.store_id === storeId);
+            if (invIndex > -1) {
+              newInventories[invIndex].quantity = parseInt(newQuantity);
+            } else {
+              newInventories.push({
+                product_id: p.id,
+                store_id: storeId,
+                quantity: parseInt(newQuantity),
+              });
+            }
+            return { ...p, inventories: newInventories };
+          }
+          return p;
+        })
+      );
+
+      alert("Cập nhật tồn kho thành công!");
+      setAdjustModalData(null);
+    } catch (err) {
+      console.error("Lỗi cập nhật kho:", err);
+      alert("Lỗi khi cập nhật kho: " + (err.response?.data?.message || err.message));
+    }
+  };
+
   if (loading)
     return (
       <div className="container">
@@ -298,6 +275,11 @@ function InventoryPage() {
             <button>
               <i className="fas fa-search"></i>
             </button>
+          </div>
+          <div className="import-action" style={{ display: 'flex', alignItems: 'center' }}>
+            <Link to="/admin/import" style={{ padding: '10px 15px', background: '#27ae60', color: 'white', borderRadius: '4px', textDecoration: 'none', fontWeight: 'bold' }}>
+              <i className="fas fa-file-import"></i> Nhập hàng
+            </Link>
           </div>
           <div className="filter-dropdown">
             <select
@@ -359,6 +341,9 @@ function InventoryPage() {
                 stores={stores} // Truyền danh sách stores xuống
                 filterStore={filterStore}
                 onEditProduct={handleEditProductClick}
+                onOpenAdjustModal={(product, storeId, currentQuantity) => 
+                  setAdjustModalData({ product, storeId, currentQuantity })
+                }
                 userRole={userRole}
                 myStoreIds={myStoreIds}
               />
@@ -377,6 +362,17 @@ function InventoryPage() {
         onClose={() => setEditingProduct(null)}
         onSave={handleSaveProduct}
       />
+
+      {adjustModalData && (
+        <AdjustStockModal
+          isOpen={true}
+          onClose={() => setAdjustModalData(null)}
+          onSave={handleSaveAdjustment}
+          storeId={adjustModalData.storeId}
+          currentQuantity={adjustModalData.currentQuantity}
+          productName={adjustModalData.product.title}
+        />
+      )}
     </div>
   );
 }
