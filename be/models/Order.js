@@ -55,6 +55,10 @@ const Order = sequelize.define(
       allowNull: false,
       defaultValue: "Unpaid",
     },
+    shipper_id: {
+      type: DataTypes.INTEGER,
+      allowNull: true,
+    },
     notes: {
       type: DataTypes.TEXT,
       allowNull: true,

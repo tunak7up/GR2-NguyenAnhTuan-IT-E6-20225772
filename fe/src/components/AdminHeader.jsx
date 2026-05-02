@@ -15,6 +15,7 @@ function AdminHeader() {
   const canViewInventory = ['ROLE_ADMIN', 'ROLE_DIRECTOR', 'ROLE_WAREHOUSE_MANAGER', 'ROLE_SALES_STAFF'].includes(userRole);
   const canViewServicesAndProducts = ['ROLE_ADMIN', 'ROLE_DIRECTOR'].includes(userRole);
   const canViewUsersAndStores = ['ROLE_ADMIN', 'ROLE_DIRECTOR'].includes(userRole);
+  const isShipper = userRole === 'ROLE_SHIPPER';
 
   return (
     <header>
@@ -28,6 +29,7 @@ function AdminHeader() {
           <nav className="nav-links">
             <NavLink to="/">Trang chủ</NavLink>
             
+            {isShipper && <NavLink to="/admin/shipper">Giao hàng</NavLink>}
             {canViewOrders && <NavLink to="/admin/orders">Quản lý đơn hàng</NavLink>}
             {canCreateOrders && <NavLink to="/admin/create-order">Tạo đơn hàng</NavLink>}
             {canViewInventory && <NavLink to="/admin/inventory">Quản lý kho</NavLink>}

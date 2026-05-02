@@ -22,6 +22,29 @@ exports.getAllUsers = async (req, res) => {
   }
 };
 
+// Lấy danh sách Shipper
+exports.getShippers = async (req, res) => {
+  try {
+    const shippers = await User.findAll({
+      where: { deleted: 0 },
+      include: [
+        {
+          model: Role,
+          as: "roles",
+          where: { name: "ROLE_SHIPPER" },
+          attributes: [],
+          through: { attributes: [] }
+        }
+      ],
+      attributes: ["id", "name", "email", "phone"]
+    });
+    res.json({ success: true, data: shippers });
+  } catch (error) {
+    console.error("Lỗi lấy danh sách shipper:", error);
+    res.status(500).json({ success: false, message: "Lỗi lấy danh sách người giao hàng." });
+  }
+};
+
 // Lấy người dùng theo ID
 exports.getUserById = async (req, res) => {
   try {

@@ -19,10 +19,16 @@ router.get('/user/:userId', protect, orderController.getOrdersByUser);
 // 4. Lấy chi tiết 1 đơn hàng
 router.get('/:id', protect, orderController.getOrderById);
 
+// Khách hàng tự hủy đơn hàng
+router.put('/:id/cancel', protect, orderController.cancelOrder);
+
 // 5. Cập nhật trạng thái đơn hàng (Có lưu vết lịch sử)
 router.put('/:id', protect, authorizeRoles('ROLE_DIRECTOR', 'ROLE_ORDER_MANAGER', 'ROLE_CASHIER'), orderController.updateOrderStatus);
 
 // 6. Lấy lịch sử 1 đơn hàng
 router.get('/:id/history', protect, authorizeRoles('ROLE_DIRECTOR', 'ROLE_ORDER_MANAGER', 'ROLE_CASHIER'), orderController.getOrderHistories);
+
+// 7. Gán Shipper
+router.put('/:id/assign', protect, authorizeRoles('ROLE_DIRECTOR', 'ROLE_ORDER_MANAGER'), orderController.assignShipper);
 
 module.exports = router;

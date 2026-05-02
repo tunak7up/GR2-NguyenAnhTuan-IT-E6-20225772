@@ -208,6 +208,21 @@ function ProductDetailPage() {
                 </div>
               </div>
 
+              {/* Tồn kho chi tiết */}
+              {product.inventories && product.inventories.length > 0 && (
+                <div className="product-inventory" style={{ marginTop: '15px', padding: '10px', background: '#f8f9fa', borderRadius: '8px', border: '1px solid #eee' }}>
+                  <h4 style={{ fontSize: '14px', marginBottom: '10px', color: '#333' }}><i className="fas fa-warehouse"></i> Tồn kho tại các chi nhánh:</h4>
+                  <ul style={{ listStyle: 'none', padding: 0, margin: 0, fontSize: '13px', color: '#555' }}>
+                    {product.inventories.map((inv, index) => (
+                      <li key={index} style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px', borderBottom: index < product.inventories.length - 1 ? '1px dashed #ddd' : 'none', paddingBottom: index < product.inventories.length - 1 ? '8px' : '0' }}>
+                        <span><i className="fas fa-map-marker-alt" style={{color: '#e74c3c'}}></i> {inv.store?.name}</span>
+                        <strong style={{color: inv.quantity > 0 ? '#2ecc71' : '#e74c3c'}}>{inv.quantity} SP</strong>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
               <div className="product-actions">
                 <button
                   className="add-to-cart-btn"

@@ -22,6 +22,7 @@ import AppointmentManagePage from "./pages/AppointmentManagePage";
 import StoreUserManagePage from "./pages/StoreUserManagePage";
 import AdminCreateOrderPage from "./pages/AdminCreateOrderPage";
 import AdminImportGoodsPage from "./pages/AdminImportGoodsPage";
+import ShipperDashboard from "./pages/ShipperDashboard";
 // ======================================
 import CartPage from "./pages/CartPage";
 import CheckoutPage from "./pages/CheckoutPage";
@@ -103,6 +104,7 @@ function App() {
           <Route path="orders" element={<OrderManagePage />} />
           <Route path="create-order" element={<AdminCreateOrderPage />} />
           <Route path="import" element={<AdminImportGoodsPage />} />
+          <Route path="shipper" element={<ShipperDashboard />} />
         </Route>
       </Routes>
     </div>

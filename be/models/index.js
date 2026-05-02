@@ -22,6 +22,7 @@ const AppointmentHistory = require("./AppointmentHistory");
 const ImportReceipt = require("./ImportReceipt");
 const ImportReceiptDetail = require("./ImportReceiptDetail");
 const StockAdjustment = require("./StockAdjustment");
+const ShippingLog = require("./ShippingLog");
 
 // Định nghĩa quan hệ giữa các model
 
@@ -82,6 +83,14 @@ CartItem.belongsTo(Product, { foreignKey: "product_id", as: "product" });
 // User - Order (One-to-Many)
 User.hasMany(Order, { foreignKey: "user_id", as: "orders" });
 Order.belongsTo(User, { foreignKey: "user_id", as: "user" });
+
+// Shipper - Order
+User.hasMany(Order, { foreignKey: "shipper_id", as: "shippingOrders" });
+Order.belongsTo(User, { foreignKey: "shipper_id", as: "shipper" });
+
+// Order - ShippingLog
+Order.hasMany(ShippingLog, { foreignKey: "order_id", as: "shippingLogs" });
+ShippingLog.belongsTo(Order, { foreignKey: "order_id", as: "order" });
 
 // Order - OrderItem - Product
 Order.hasMany(OrderItem, { foreignKey: "order_id", as: "items" });
@@ -144,6 +153,14 @@ User.hasMany(OrderHistory, {
 OrderHistory.belongsTo(User, {
   foreignKey: "changed_by_user_id",
   as: "changer",
+});
+OrderHistory.belongsTo(User, {
+  foreignKey: "old_shipper_id",
+  as: "old_shipper",
+});
+OrderHistory.belongsTo(User, {
+  foreignKey: "new_shipper_id",
+  as: "new_shipper",
 });
 
 // Appointment - AppointmentHistory (One-to-Many)
@@ -227,5 +244,6 @@ module.exports = {
   ImportReceipt,
   ImportReceiptDetail,
   StockAdjustment,
+  ShippingLog,
   syncDatabase,
 };

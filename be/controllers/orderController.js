@@ -1,4 +1,4 @@
-const { sequelize, Order, OrderItem, Product, Cart, CartItem, User, OrderHistory } = require('../models');
+const { sequelize, Order, OrderItem, Product, Cart, CartItem, User, OrderHistory, ShippingLog } = require('../models');
 
 // Lấy tất cả đơn hàng
 exports.getAllOrders = async (req, res) => {
@@ -8,6 +8,11 @@ exports.getAllOrders = async (req, res) => {
         {
           model: User,
           as: "user",
+          attributes: ["id", "name", "email", "phone"],
+        },
+        {
+          model: User,
+          as: "shipper",
           attributes: ["id", "name", "email", "phone"],
         },
         {
@@ -39,6 +44,16 @@ exports.getOrderById = async (req, res) => {
           model: User,
           as: "user",
           attributes: ["id", "name", "email", "phone"],
+        },
+        {
+          model: User,
+          as: "shipper",
+          attributes: ["id", "name", "email", "phone"],
+        },
+        {
+          model: ShippingLog,
+          as: "shippingLogs",
+          order: [["created_at", "DESC"]],
         },
         {
           model: OrderItem,
@@ -277,7 +292,6 @@ exports.updateOrderStatus = async (req, res) => {
     if (old_status === new_status && old_payment_status === new_payment_status) {
       return res.json({ success: true, data: order, message: "Không có thay đổi" });
     }
-
     // Cập nhật db
     await order.update({ status: new_status, payment_status: new_payment_status });
 
@@ -291,9 +305,51 @@ exports.updateOrderStatus = async (req, res) => {
       new_payment_status: new_payment_status
     });
 
-    res.json({ success: true, data: order });
+    res.json({ success: true, message: "Cập nhật thành công", data: order });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// Gán đơn hàng cho Shipper
+exports.assignShipper = async (req, res) => {
+  try {
+    const { shipper_id } = req.body;
+    const order = await Order.findByPk(req.params.id);
+
+    if (!order) {
+      return res.status(404).json({ success: false, message: "Không tìm thấy đơn hàng" });
+    }
+
+    const old_shipper_id = order.shipper_id;
+
+    // Cập nhật shipper
+    await order.update({ shipper_id });
+
+    // Lưu vết Lịch sử vào OrderHistory
+    await OrderHistory.create({
+      order_id: order.id,
+      changed_by_user_id: req.user ? req.user.id : null,
+      old_status: order.status,
+      new_status: order.status,
+      old_payment_status: order.payment_status,
+      new_payment_status: order.payment_status,
+      old_shipper_id: old_shipper_id || null,
+      new_shipper_id: shipper_id || null,
+    });
+
+    // Tạo lịch sử shipping action assigned
+    await ShippingLog.create({
+      order_id: order.id,
+      action: 'assigned',
+      note: `Gán đơn hàng cho shipper ID: ${shipper_id} bởi Admin/Manager ID: ${req.user.id}`,
+      created_at: new Date()
+    });
+
+    res.json({ success: true, message: "Gán shipper thành công", data: order });
+  } catch (error) {
+    console.error("Lỗi gán shipper:", error);
+    res.status(500).json({ success: false, message: "Lỗi hệ thống khi gán shipper." });
   }
 };
 
@@ -303,7 +359,9 @@ exports.getOrderHistories = async (req, res) => {
     const histories = await OrderHistory.findAll({
       where: { order_id: req.params.id },
       include: [
-        { model: User, as: 'changer', attributes: ['id', 'name', 'email'] }
+        { model: User, as: 'changer', attributes: ['id', 'name', 'email'] },
+        { model: User, as: 'old_shipper', attributes: ['id', 'name'] },
+        { model: User, as: 'new_shipper', attributes: ['id', 'name'] }
       ],
       order: [['created_at', 'DESC']]
     });
@@ -335,6 +393,39 @@ exports.getOrdersByUser = async (req, res) => {
     });
 
     res.json({ success: true, data: orders });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// Khách hàng tự hủy đơn
+exports.cancelOrder = async (req, res) => {
+  try {
+    const order = await Order.findOne({ where: { id: req.params.id, user_id: req.user.id } });
+    
+    if (!order) {
+      return res.status(404).json({ success: false, message: "Không tìm thấy đơn hàng của bạn." });
+    }
+
+    if (order.status !== 'Pending') {
+      return res.status(400).json({ success: false, message: "Chỉ có thể hủy đơn hàng khi ở trạng thái Chờ xử lý." });
+    }
+
+    await order.update({ status: 'Cancelled' });
+
+    // Ghi lại lịch sử
+    await OrderHistory.create({
+      order_id: order.id,
+      changed_by_user_id: req.user.id,
+      old_status: 'Pending',
+      new_status: 'Cancelled',
+      old_payment_status: order.payment_status,
+      new_payment_status: order.payment_status,
+      old_shipper_id: order.shipper_id,
+      new_shipper_id: order.shipper_id,
+    });
+
+    res.json({ success: true, message: "Hủy đơn hàng thành công." });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }

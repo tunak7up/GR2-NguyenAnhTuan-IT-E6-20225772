@@ -5,6 +5,7 @@ const userController = require('../controllers/userController');
 // Routes cho User
 router.get('/', userController.getAllUsers);
 router.get('/technicians', userController.getTechnicians);
+router.get('/shippers', userController.getShippers);
 router.get('/:id', userController.getUserById);
 router.post('/', userController.createUser);
 router.put('/:id', userController.updateUser);

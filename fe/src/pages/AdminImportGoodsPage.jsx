@@ -35,7 +35,7 @@ function AdminImportGoodsPage() {
 
       const [resProducts, resStores] = await Promise.all([
         axios.get(`${API_URL}/products`),
-        axios.get(`${API_URL}/stores`, { headers })
+        axios.get(`${API_URL}/stores/my-stores`, { headers })
       ]);
 
       if (resProducts.data.success) {

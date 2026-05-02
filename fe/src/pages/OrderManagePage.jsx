@@ -42,6 +42,10 @@ function OrderManagePage() {
   const [editStatus, setEditStatus] = useState("");
   const [editPaymentStatus, setEditPaymentStatus] = useState("");
   const [orderHistories, setOrderHistories] = useState([]);
+  
+  // State quản lý Shipper
+  const [shippers, setShippers] = useState([]);
+  const [assigningShipper, setAssigningShipper] = useState("");
 
   const { user } = useAuth();
   const userRole = user?.role || user?.role_name || 'ROLE_ADMIN';
@@ -52,7 +56,19 @@ function OrderManagePage() {
 
   useEffect(() => {
     fetchOrders();
+    fetchShippers();
   }, []);
+
+  const fetchShippers = async () => {
+    try {
+      const res = await axios.get(`${API_URL}/users/shippers`, getHeaders());
+      if (res.data.success) {
+        setShippers(res.data.data);
+      }
+    } catch (err) {
+      console.log("Lỗi tải shipper:", err);
+    }
+  };
 
   const fetchOrders = async () => {
     try {
@@ -68,11 +84,11 @@ function OrderManagePage() {
     }
   };
 
-  // Mở modal chi tiết
   const handleViewDetail = async (order) => {
     setSelectedOrder(order);
     setEditStatus(order.status);
     setEditPaymentStatus(order.payment_status);
+    setAssigningShipper(order.shipper_id || "");
     setShowModal(true);
     
     // Gán history tạm rỗng khi mở loading
@@ -87,13 +103,19 @@ function OrderManagePage() {
     }
   };
 
-  // Cập nhật trạng thái đơn hàng
   const handleUpdateOrder = async () => {
     try {
       await axios.put(`${API_URL}/orders/${selectedOrder.id}`, {
         status: editStatus,
         payment_status: editPaymentStatus
       }, getHeaders());
+      
+      // Gán shipper nếu có thay đổi
+      if (assigningShipper && assigningShipper !== selectedOrder.shipper_id) {
+        await axios.put(`${API_URL}/orders/${selectedOrder.id}/assign`, {
+          shipper_id: assigningShipper
+        }, getHeaders());
+      }
       
       alert("Cập nhật đơn hàng thành công!");
       setShowModal(false);
@@ -107,6 +129,12 @@ function OrderManagePage() {
   const filteredOrders = orders.filter(order => 
     filterStatus === "All" ? true : order.status === filterStatus
   );
+
+  // Tạo combinedHistories gộp cả OrderHistory và ShippingLog
+  const combinedHistories = [
+    ...orderHistories.map(h => ({ ...h, type: 'status' })),
+    ...(selectedOrder?.shippingLogs || []).map(s => ({ ...s, type: 'shipping' }))
+  ].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
 
   return (
     <div className="container">
@@ -268,6 +296,20 @@ function OrderManagePage() {
                       <option value="Paid">Paid (Đã thanh toán)</option>
                     </select>
                   </div>
+                  <div className="form-group" style={{marginTop: '10px'}}>
+                    <label>Phân công Shipper:</label>
+                    <select 
+                      style={{width: '100%', padding: '8px', marginTop: '5px'}}
+                      value={assigningShipper}
+                      onChange={(e) => setAssigningShipper(e.target.value)}
+                      disabled={userRole === 'ROLE_CASHIER'}
+                    >
+                      <option value="">-- Chưa gán --</option>
+                      {shippers.map(shipper => (
+                        <option key={shipper.id} value={shipper.id}>{shipper.name || shipper.fullname} ({shipper.phone})</option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
               </div>
             </div>
@@ -277,16 +319,26 @@ function OrderManagePage() {
               <i className="fas fa-history"></i> Lịch sử cập nhật
             </h3>
             <div style={{background: '#f9f9f9', padding: '15px', borderRadius: '5px', marginBottom: '20px', maxHeight: '150px', overflowY: 'auto'}}>
-              {orderHistories.length === 0 ? (
+              {combinedHistories.length === 0 ? (
                 <p style={{fontSize: '13px', color: '#666'}}>Chưa có lịch sử cập nhật nào.</p>
               ) : (
                 <ul style={{listStyle: 'none', padding: 0, margin: 0, fontSize: '13px'}}>
-                  {orderHistories.map(h => (
-                     <li key={h.id} style={{marginBottom: '10px', borderBottom: '1px solid #eee', paddingBottom: '5px'}}>
+                  {combinedHistories.map((h, i) => (
+                     <li key={i} style={{marginBottom: '10px', borderBottom: '1px solid #eee', paddingBottom: '5px'}}>
                        <strong>{new Date(h.created_at).toLocaleString('vi-VN')}</strong> - 
-                       <span style={{color: '#0056b3'}}> {h.changer?.name || 'Ai đó'}</span> thay đổi: <br/>
-                       {h.old_status !== h.new_status && `Trạng thái: ${h.old_status || 'Trống'} ➡️ ${h.new_status} `}
-                       {h.old_payment_status !== h.new_payment_status && `| Thanh toán: ${h.old_payment_status || 'Trống'} ➡️ ${h.new_payment_status}`}
+                       {h.type === 'status' ? (
+                         <>
+                           <span style={{color: '#0056b3'}}> {h.changer?.name || 'Ai đó'}</span> thay đổi: <br/>
+                           {h.old_status !== h.new_status && `Trạng thái: ${h.old_status || 'Trống'} ➡️ ${h.new_status} `}
+                           {h.old_payment_status !== h.new_payment_status && `| Thanh toán: ${h.old_payment_status || 'Trống'} ➡️ ${h.new_payment_status} `}
+                           {h.old_shipper_id !== h.new_shipper_id && `| Shipper: ${h.old_shipper?.name || 'Chưa gán'} ➡️ ${h.new_shipper?.name || 'Chưa gán'}`}
+                         </>
+                       ) : (
+                         <>
+                           <span style={{color: '#e67e22'}}> Shipper</span> cập nhật: <br/>
+                           Hành động: <strong>{h.action}</strong> {h.note && `| Ghi chú: ${h.note}`}
+                         </>
+                       )}
                      </li>
                   ))}
                 </ul>

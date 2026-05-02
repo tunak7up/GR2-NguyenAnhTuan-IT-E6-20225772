@@ -33,6 +33,14 @@ const OrderHistory = sequelize.define(
       type: DataTypes.STRING(50),
       allowNull: true,
     },
+    old_shipper_id: {
+      type: DataTypes.INTEGER,
+      allowNull: true,
+    },
+    new_shipper_id: {
+      type: DataTypes.INTEGER,
+      allowNull: true,
+    },
     created_at: {
       type: DataTypes.DATE,
       defaultValue: DataTypes.NOW,
